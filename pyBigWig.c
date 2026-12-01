@@ -407,7 +407,8 @@ enum bwStatsType char2enum(char *s) {
     return -1;
 };
 
-static int getQueryBounds(bigWigFile_t *bw, const char *chrom, unsigned long startl, unsigned long endl, int defaultEnd, uint32_t *start, uint32_t *end) {
+static int getQueryBounds(bigWigFile_t *bw, const char *chrom, unsigned long startl, unsigned long endl,
+                          PyObject *starto, PyObject *endo, uint32_t *start, uint32_t *end) {
     uint32_t tid, length;
 
     if(PyErr_Occurred()) return 0;
@@ -419,11 +420,19 @@ static int getQueryBounds(bigWigFile_t *bw, const char *chrom, unsigned long sta
     }
 
     length = bw->cl->len[tid];
-    if(defaultEnd) endl = length;
+    if(!endo) endl = length;
     if(startl >= endl || endl > length) {
-        PyErr_Format(PyExc_RuntimeError,
-                     "Invalid interval bounds! start: %ld, end: %ld, chromosome: %s, length: %lu",
-                     (long) startl, (long) endl, chrom, (unsigned long) length);
+        // Format the original coordinates without narrowing them to C long.
+        PyObject *startValue = starto ? PyNumber_Index(starto) : PyLong_FromLong(0);
+        if(!startValue) return 0;
+        PyObject *endValue = endo ? PyNumber_Index(endo) : PyLong_FromUnsignedLong(length);
+        if(endValue) {
+            PyErr_Format(PyExc_RuntimeError,
+                         "Invalid interval bounds! start: %S, end: %S, chromosome: %s, length: %lu",
+                         startValue, endValue, chrom, (unsigned long) length);
+            Py_DECREF(endValue);
+        }
+        Py_DECREF(startValue);
         return 0;
     }
 
@@ -504,7 +513,8 @@ static PyObject *pyBwGetStats(pyBigWigFile_t *self, PyObject *args, PyObject *kw
         }
     }
 
-    if(!getQueryBounds(bw, chrom, startl, endl, endl == (unsigned long) -1, &start, &end)) return NULL;
+    if(!getQueryBounds(bw, chrom, startl, endl, starto,
+                       endl == (unsigned long) -1 ? NULL : endo, &start, &end)) return NULL;
 
     if(char2enum(type) == doesNotExist) {
         PyErr_SetString(PyExc_RuntimeError, "Invalid type!");
@@ -641,7 +651,8 @@ static PyObject *pyBwGetValues(pyBigWigFile_t *self, PyObject *args) {
         return NULL;
     }
 
-    if(!getQueryBounds(bw, chrom, startl, endl, endl == (unsigned long) -1, &start, &end)) return NULL;
+    if(!getQueryBounds(bw, chrom, startl, endl, starto,
+                       endl == (unsigned long) -1 ? NULL : endo, &start, &end)) return NULL;
 
     if(!hasEntries(self->bw)) {
 #ifdef WITHNUMPY
@@ -748,7 +759,7 @@ static PyObject *pyBwGetIntervals(pyBigWigFile_t *self, PyObject *args, PyObject
         }
     }
 
-    if(!getQueryBounds(bw, chrom, startl, endl, endo == NULL, &start, &end)) return NULL;
+    if(!getQueryBounds(bw, chrom, startl, endl, starto, endo, &start, &end)) return NULL;
 
     //Check for empty files
     if(!hasEntries(bw)) {
@@ -1823,7 +1834,8 @@ static PyObject *pyBBGetEntries(pyBigWigFile_t *self, PyObject *args, PyObject *
         return NULL;
     }
 
-    if(!getQueryBounds(bw, chrom, startl, endl, endl == (unsigned long) -1, &start, &end)) return NULL;
+    if(!getQueryBounds(bw, chrom, startl, endl, starto,
+                       endl == (unsigned long) -1 ? NULL : endo, &start, &end)) return NULL;
 
     if(withStringPy == Py_False) withString = 0;
 

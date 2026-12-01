@@ -235,9 +235,17 @@ class TestQueryErrors():
                 with pytest.raises(RuntimeError, match="Invalid chromosome name: missing"):
                     query("missing", 0, 1, **options)
             else:
-                message = f"Invalid interval bounds! start: 0, end: {length + 1}, chromosome: {chrom}, length: {length}"
-                with pytest.raises(RuntimeError, match=message):
-                    query(chrom, 0, length + 1, **options)
+                bounds = [(0, length + 1), (1, 1), (2, 1), (-1, 1)]
+                if pyBigWig.numpy:
+                    large = np.uint64(2**64 - 2)
+                    bounds.extend([(large, 1), (0, large)])
+                for start, end in bounds:
+                    with pytest.raises(RuntimeError) as error:
+                        query(chrom, start, end, **options)
+                    assert str(error.value) == (
+                        f"Invalid interval bounds! start: {start}, end: {end}, "
+                        f"chromosome: {chrom}, length: {length}"
+                    )
 
 class TestBigBed():
     def testBigBed(self):
