@@ -407,11 +407,36 @@ enum bwStatsType char2enum(char *s) {
     return -1;
 };
 
+static int getQueryBounds(bigWigFile_t *bw, const char *chrom, unsigned long startl, unsigned long endl, int defaultEnd, uint32_t *start, uint32_t *end) {
+    uint32_t tid, length;
+
+    if(PyErr_Occurred()) return 0;
+
+    tid = bwGetTid(bw, chrom);
+    if(tid == (uint32_t) -1) {
+        PyErr_Format(PyExc_RuntimeError, "Invalid chromosome name: %s", chrom);
+        return 0;
+    }
+
+    length = bw->cl->len[tid];
+    if(defaultEnd) endl = length;
+    if(startl >= endl || endl > length) {
+        PyErr_Format(PyExc_RuntimeError,
+                     "Invalid interval bounds! start: %ld, end: %ld, chromosome: %s, length: %lu",
+                     (long) startl, (long) endl, chrom, (unsigned long) length);
+        return 0;
+    }
+
+    *start = (uint32_t) startl;
+    *end = (uint32_t) endl;
+    return 1;
+}
+
 //Fetch summary statistics, default is the mean of the entire chromosome.
 static PyObject *pyBwGetStats(pyBigWigFile_t *self, PyObject *args, PyObject *kwds) {
     bigWigFile_t *bw = self->bw;
     double *val;
-    uint32_t start, end = -1, tid;
+    uint32_t start, end;
     unsigned long startl = 0, endl = -1;
     static char *kwd_list[] = {"chrom", "start", "end", "type", "nBins", "exact", "numpy", NULL};
     char *chrom, *type = "mean";
@@ -443,8 +468,6 @@ static PyObject *pyBwGetStats(pyBigWigFile_t *self, PyObject *args, PyObject *kw
     //Check inputs, reset to defaults if nothing was input
     if(!nBins) nBins = 1; //For some reason, not specifying this overrides the default!
     if(!type) type = "mean";
-    tid = bwGetTid(bw, chrom);
-
     if(starto) {
 #ifdef WITHNUMPY
         if(PyArray_IsScalar(starto, Integer)) {
@@ -481,17 +504,7 @@ static PyObject *pyBwGetStats(pyBigWigFile_t *self, PyObject *args, PyObject *kw
         }
     }
 
-    if(endl == (unsigned long) -1 && tid != (uint32_t) -1) endl = bw->cl->len[tid];
-    if(tid == (uint32_t) -1 || startl > end || endl > end) {
-        PyErr_SetString(PyExc_RuntimeError, "Invalid interval bounds!");
-        return NULL;
-    }
-    start = (uint32_t) startl;
-    end = (uint32_t) endl;
-    if(end <= start || end > bw->cl->len[tid] || start >= end) {
-        PyErr_SetString(PyExc_RuntimeError, "Invalid interval bounds!");
-        return NULL;
-    }
+    if(!getQueryBounds(bw, chrom, startl, endl, endl == (unsigned long) -1, &start, &end)) return NULL;
 
     if(char2enum(type) == doesNotExist) {
         PyErr_SetString(PyExc_RuntimeError, "Invalid type!");
@@ -568,7 +581,7 @@ static PyObject *pyBwGetValues(pyBigWigFile_t *self, PyObject *args) {
 #endif
     bigWigFile_t *bw = self->bw;
     int i;
-    uint32_t start, end = -1, tid;
+    uint32_t start, end;
     unsigned long startl, endl;
     char *chrom;
     PyObject *ret, *starto = NULL, *endo = NULL;
@@ -595,8 +608,6 @@ static PyObject *pyBwGetValues(pyBigWigFile_t *self, PyObject *args) {
         PyErr_SetString(PyExc_RuntimeError, "You must supply a chromosome, start and end position.\n");
         return NULL;
     }
-
-    tid = bwGetTid(bw, chrom);
 
 #ifdef WITHNUMPY
     if(PyArray_IsScalar(starto, Integer)) {
@@ -630,18 +641,7 @@ static PyObject *pyBwGetValues(pyBigWigFile_t *self, PyObject *args) {
         return NULL;
     }
 
-    if(endl == (unsigned long) -1 && tid != (uint32_t) -1) endl = bw->cl->len[tid];
-    if(tid == (uint32_t) -1 || startl > end || endl > end) {
-        PyErr_SetString(PyExc_RuntimeError, "Invalid interval bounds!");
-        return NULL;
-    }
-
-    start = (uint32_t) startl;
-    end = (uint32_t) endl;
-    if(end <= start || end > bw->cl->len[tid] || start >= end) {
-        PyErr_SetString(PyExc_RuntimeError, "Invalid interval bounds!");
-        return NULL;
-    }
+    if(!getQueryBounds(bw, chrom, startl, endl, endl == (unsigned long) -1, &start, &end)) return NULL;
 
     if(!hasEntries(self->bw)) {
 #ifdef WITHNUMPY
@@ -685,8 +685,8 @@ static PyObject *pyBwGetValues(pyBigWigFile_t *self, PyObject *args) {
 
 static PyObject *pyBwGetIntervals(pyBigWigFile_t *self, PyObject *args, PyObject *kwds) {
     bigWigFile_t *bw = self->bw;
-    uint32_t start, end = -1, tid, i;
-    unsigned long startl = 0, endl = -1;
+    uint32_t start, end, i;
+    unsigned long startl = 0, endl = 0;
     static char *kwd_list[] = {"chrom", "start", "end", NULL};
     bwOverlappingIntervals_t *intervals = NULL;
     char *chrom;
@@ -709,14 +709,6 @@ static PyObject *pyBwGetIntervals(pyBigWigFile_t *self, PyObject *args, PyObject
 
     if(!PyArg_ParseTupleAndKeywords(args, kwds, "s|OO", kwd_list, &chrom, &starto, &endo)) {
         PyErr_SetString(PyExc_RuntimeError, "You must supply at least a chromosome.\n");
-        return NULL;
-    }
-
-    //Sanity check
-    tid = bwGetTid(bw, chrom);
-    if(endl == (unsigned long) -1 && tid != (uint32_t) -1) endl = bw->cl->len[tid];
-    if(tid == (uint32_t) -1 || startl > end || endl > end) {
-        PyErr_SetString(PyExc_RuntimeError, "Invalid interval bounds!");
         return NULL;
     }
 
@@ -756,12 +748,7 @@ static PyObject *pyBwGetIntervals(pyBigWigFile_t *self, PyObject *args, PyObject
         }
     }
 
-    start = (uint32_t) startl;
-    end = (uint32_t) endl;
-    if(end <= start || end > bw->cl->len[tid] || start >= end) {
-        PyErr_SetString(PyExc_RuntimeError, "Invalid interval bounds!");
-        return NULL;
-    }
+    if(!getQueryBounds(bw, chrom, startl, endl, endo == NULL, &start, &end)) return NULL;
 
     //Check for empty files
     if(!hasEntries(bw)) {
@@ -1780,7 +1767,7 @@ error:
 static PyObject *pyBBGetEntries(pyBigWigFile_t *self, PyObject *args, PyObject *kwds) {
     bigWigFile_t *bw = self->bw;
     uint32_t i;
-    uint32_t start, end = -1, tid;
+    uint32_t start, end;
     unsigned long startl, endl;
     char *chrom;
     static char *kwd_list[] = {"chrom", "start", "end", "withString", NULL};
@@ -1803,8 +1790,6 @@ static PyObject *pyBBGetEntries(pyBigWigFile_t *self, PyObject *args, PyObject *
         PyErr_SetString(PyExc_RuntimeError, "You must supply a chromosome, start and end position.\n");
         return NULL;
     }
-
-    tid = bwGetTid(bw, chrom);
 
 #ifdef WITHNUMPY
     if(PyArray_IsScalar(starto, Integer)) {
@@ -1838,17 +1823,7 @@ static PyObject *pyBBGetEntries(pyBigWigFile_t *self, PyObject *args, PyObject *
         return NULL;
     }
 
-    if(endl == (unsigned long) -1 && tid != (uint32_t) -1) endl = bw->cl->len[tid];
-    if(tid == (uint32_t) -1 || startl > end || endl > end) {
-        PyErr_SetString(PyExc_RuntimeError, "Invalid interval bounds!");
-        return NULL;
-    }
-    start = (uint32_t) startl;
-    end = (uint32_t) endl;
-    if(end <= start || end > bw->cl->len[tid] || start >= end) {
-        PyErr_SetString(PyExc_RuntimeError, "Invalid interval bounds!");
-        return NULL;
-    }
+    if(!getQueryBounds(bw, chrom, startl, endl, endl == (unsigned long) -1, &start, &end)) return NULL;
 
     if(withStringPy == Py_False) withString = 0;
 
