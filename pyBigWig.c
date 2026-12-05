@@ -854,6 +854,11 @@ PyObject *pyBwAddHeader(pyBigWigFile_t *self, PyObject *args, PyObject *kwds) {
         return NULL;
     }
 
+    if(bw->isWrite && bw->hdr) {
+        PyErr_SetString(PyExc_RuntimeError, "A header has already been added to this bigWig file.");
+        return NULL;
+    }
+
     if(!PyArg_ParseTupleAndKeywords(args, kwds, "O|k", kwd_list, &InputTuple, &zoomTmp)) {
         PyErr_SetString(PyExc_RuntimeError, "Illegal arguments");
         return NULL;
