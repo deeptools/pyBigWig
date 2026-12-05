@@ -4,6 +4,7 @@ import os
 import sys
 import hashlib
 import numpy as np
+import pytest
 
 class TestRemote():
     fname = "http://raw.githubusercontent.com/dpryan79/pyBigWig/master/pyBigWigTest/test.bw"
@@ -211,6 +212,40 @@ class TestLocal():
         blah = TestRemote()
         blah.fname = os.path.dirname(pyBigWig.__file__) + "/pyBigWigTest/test.bw"
         blah.testAll()
+
+class TestQueryErrors():
+    @pytest.mark.parametrize("method", ["values", "stats", "intervals", "entries"])
+    @pytest.mark.parametrize("invalid_chrom", [True, False])
+    def testInvalidQuery(self, tmp_path, method, invalid_chrom):
+        chrom = "chr1"
+        if method == "entries":
+            path = os.path.join(os.path.dirname(__file__), "test.bigBed")
+        else:
+            path = str(tmp_path / "query.bw")
+            with pyBigWig.open(path, "w") as bw:
+                bw.addHeader([(chrom, 10)])
+                bw.addEntries([chrom], [0], ends=[1], values=[1.0])
+
+        options = {"numpy": True} if method == "values" and pyBigWig.numpy else {}
+        with pyBigWig.open(path) as bw:
+            query = getattr(bw, method)
+            length = bw.chroms(chrom)
+            query(chrom, 0, 1, **options)
+            if invalid_chrom:
+                with pytest.raises(RuntimeError, match="Invalid chromosome name: missing"):
+                    query("missing", 0, 1, **options)
+            else:
+                bounds = [(0, length + 1), (1, 1), (2, 1), (-1, 1)]
+                if pyBigWig.numpy:
+                    large = np.uint64(2**64 - 2)
+                    bounds.extend([(large, 1), (0, large)])
+                for start, end in bounds:
+                    with pytest.raises(RuntimeError) as error:
+                        query(chrom, start, end, **options)
+                    assert str(error.value) == (
+                        f"Invalid interval bounds! start: {start}, end: {end}, "
+                        f"chromosome: {chrom}, length: {length}"
+                    )
 
 class TestBigBed():
     def testBigBed(self):
