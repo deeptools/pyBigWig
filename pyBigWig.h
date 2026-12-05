@@ -289,8 +289,8 @@ table RnaElements\n\
 \n\
 \n"},
     {"addHeader", (PyCFunction)pyBwAddHeader, METH_VARARGS|METH_KEYWORDS,
-"Adds a header to a file opened for writing. This MUST be called before adding\n\
-any entries. On error, a runtime exception is thrown.\n\
+"Adds a header to a file opened for writing. Call this once, before adding\n\
+any entries. Another call raises RuntimeError.\n\
 \n\
 Positional arguments:\n\
     cl:    A chromosome list, of the form (('chr1', 1000), ('chr2', 2000), ...).\n\
