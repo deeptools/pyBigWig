@@ -219,6 +219,8 @@ If you've opened a file for writing then you'll need to give it a header before 
 
     >>> bw.addHeader([("chr1", 1000000), ("chr2", 1500000)])
 
+Call `addHeader` once per file, with the complete list of chromosomes. A second call raises `RuntimeError`.
+
 bigWig headers are case-sensitive, so `chr1` and `Chr1` are different. Likewise, `1` and `chr1` are not the same, so you can't mix Ensembl and UCSC chromosome names. After adding a header, you can then add entries.
 
 By default, up to 10 "zoom levels" are constructed for bigWig files. You can change this default number with the `maxZooms` optional argument. A common use of this is to create a bigWig file that simply holds intervals and no zoom levels:
