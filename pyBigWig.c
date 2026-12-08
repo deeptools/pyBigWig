@@ -1727,7 +1727,8 @@ PyObject *pyBwAddEntries(pyBigWigFile_t *self, PyObject *args, PyObject *kwds) {
         PyErr_SetString(PyExc_RuntimeError, "You must provide a valid set of entries. These can be comprised of any of the following: \n"
 "1. A list of each of chromosomes, start positions, end positions and values.\n"
 "2. A list of each of start positions and values. Also, a chromosome and span must be specified.\n"
-"3. A list values, in which case a single chromosome, start position, span and step must be specified.\n");
+"3. A list of values, in which case a single chromosome, start position, span and step must be specified.\n"
+"In each form, values must be floating-point numbers. Convert integer values to floats before calling addEntries().\n");
         return NULL;
     }
 

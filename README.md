@@ -229,6 +229,9 @@ If you set `maxTooms=0`, please note that IGV and many other tools WILL NOT WORK
 
 ## Adding entries to a bigWig file
 
+The `values` argument expects floating-point numbers. Convert integer values first, for example with
+`[float(value) for value in counts]` for a Python list or `counts.astype(float)` for a NumPy array.
+
 Assuming you've opened a file for writing and added a header, you can then add entries. Note that the entries **must** be added in order, as bigWig files always contain ordered intervals. There are three formats that bigWig files can use internally to store entries. The most commonly observed format is identical to a [bedGraph](https://genome.ucsc.edu/goldenpath/help/bedgraph.html) file:
 
     chr1	0	100	0.0

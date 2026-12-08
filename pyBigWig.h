@@ -332,7 +332,7 @@ Positional arguments:\n\
 Keyword arguments:\n\
     ends:   A list of end positions. These are 0-based half open, so a start of\n\
             0 and end of 10 specifies the first 10 bases.\n\
-    values: A list of values.\n\
+    values: A list or NumPy array of floating-point numbers.\n\
 \n\
 \n\
 Variable-step entries (8 bytes each):\n\
@@ -342,7 +342,7 @@ Positional arguments:\n\
     starts: A list of start positions. These are 0-based.\n\
 \n\
 Keyword arguments:\n\
-    values: A list of values.\n\
+    values: A list or NumPy array of floating-point numbers.\n\
     span:   A span width. This is an integer value and specifies how many bases\n\
             each entry describes. An entry with a start position of 0 and a span\n\
             of 10 describes the first 10 bases.\n\
@@ -356,7 +356,7 @@ Positional arguments:\n\
             entry starts 'step' after the previous and describes 'span' bases.\n\
 \n\
 Keyword arguments:\n\
-    values: A list of values.\n\
+    values: A list or NumPy array of floating-point numbers.\n\
     span:   A span width. This is an integer value and specifies how many bases\n\
             each entry describes. An entry with a start position of 0 and a span\n\
             of 10 describes the first 10 bases.\n\
