@@ -4,6 +4,7 @@ import os
 import sys
 import hashlib
 import numpy as np
+import pytest
 
 class TestRemote():
     fname = "http://raw.githubusercontent.com/dpryan79/pyBigWig/master/pyBigWigTest/test.bw"
@@ -331,3 +332,22 @@ class TestNumpy():
             np.array(bw.stats("1", 0, 20, "mean", 5), dtype=np.float64),
             equal_nan=True
         )
+
+
+@pytest.mark.parametrize(
+    "chroms, starts, layout",
+    [
+        (["chr1"], [0], {"ends": [10]}),
+        ("chr1", [0], {"span": 10}),
+        ("chr1", 0, {"span": 10, "step": 10}),
+    ],
+)
+@pytest.mark.parametrize("values", [[0], np.array([0])])
+def test_add_entries_explains_float_values(tmp_path, chroms, starts, layout, values):
+    with pyBigWig.open(str(tmp_path / "test.bw"), "w") as bw:
+        bw.addHeader([("chr1", 10)])
+        with pytest.raises(RuntimeError, match="BigWig values must be floating-point"):
+            bw.addEntries(chroms, starts, values=values, **layout)
+        bw.addEntries(chroms, starts, values=[0.0], **layout)
+    with pyBigWig.open(str(tmp_path / "test.bw")) as bw:
+        assert bw.intervals("chr1") == ((0, 10, 0.0),)
